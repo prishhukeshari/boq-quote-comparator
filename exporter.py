@@ -1,10 +1,7 @@
 import io
-import os
-import glob
 from datetime import datetime
 import pandas as pd
 import xlsxwriter
-from engine import load_file, compare_quotes
 
 
 def generate_cs_excel(
@@ -13,13 +10,15 @@ def generate_cs_excel(
     prepared_by: str = "",
 ) -> bytes:
     """
-    compare_quotes() ke output ko 3-sheet formatted Excel (.xlsx) bytes mein convert karta hai:
-    1. Executive Summary
-    2. Comparative Statement
+    compare_quotes() ke output ko 4-sheet formatted Excel (.xlsx) bytes mein convert karta hai:
+    1. Executive Summary (with Commercial Terms & Risk KPI)
+    2. Comparative Statement (with L1 Green + Risk Red/Amber highlights)
     3. Split-Order PO Breakdown
+    4. Risk & Anomaly Audit
     """
     comp_df = result["comparison_df"]
     summary_df = result["vendor_summary_df"]
+    anomalies_df = result.get("anomalies_df", pd.DataFrame())
     kpis = result["kpis"]
     suppliers = result["supplier_names"]
     meta = result["meta"]
@@ -27,6 +26,9 @@ def generate_cs_excel(
     excel_curr = meta["excel_fmt"]
     tax_label = meta["tax_label"]
     currency_code = meta["currency_code"]
+    low_flag_pct = meta.get("low_flag_pct", -25.0)
+    high_flag_pct = meta.get("high_flag_pct", 20.0)
+
     gen_date = datetime.now().strftime("%d %b %Y, %I:%M %p")
     subtitle_text = f"Currency: {currency_code}  |  Tax Basis: {tax_label}  |  Generated: {gen_date}"
     if prepared_by.strip():
@@ -61,14 +63,14 @@ def generate_cs_excel(
         "bg_color": "#D9E1F2", "align": "center", "valign": "vcenter",
         "border": 1, "text_wrap": True
     })
-    text_fmt = workbook.add_format({"border": 1, "valign": "vcenter"})
+    text_fmt = workbook.add_format({"border": 1, "valign": "vcenter", "text_wrap": True})
     center_fmt = workbook.add_format({"border": 1, "align": "center", "valign": "vcenter"})
     num_fmt = workbook.add_format({"border": 1, "num_format": "#,##0.##", "valign": "vcenter"})
     curr_fmt = workbook.add_format({"border": 1, "num_format": excel_curr, "valign": "vcenter"})
     pct_fmt = workbook.add_format({"border": 1, "num_format": "0.00%", "align": "center", "valign": "vcenter"})
     var_pct_fmt = workbook.add_format({"border": 1, "num_format": "+0.00%;-0.00%;0.00%", "align": "center", "valign": "vcenter"})
 
-    # Highlight styles
+    # Highlight styles (L1 Green, High Risk Red, Medium Risk Amber)
     l1_curr_fmt = workbook.add_format({
         "border": 1, "num_format": excel_curr, "bold": True,
         "bg_color": "#E2EFDA", "font_color": "#274E13", "valign": "vcenter"
@@ -76,6 +78,22 @@ def generate_cs_excel(
     l1_text_fmt = workbook.add_format({
         "border": 1, "bold": True, "bg_color": "#E2EFDA",
         "font_color": "#274E13", "align": "center", "valign": "vcenter"
+    })
+    high_risk_curr_fmt = workbook.add_format({
+        "border": 1, "num_format": excel_curr, "bold": True,
+        "bg_color": "#FFC7CE", "font_color": "#9C0006", "valign": "vcenter"
+    })
+    high_risk_text_fmt = workbook.add_format({
+        "border": 1, "bold": True, "bg_color": "#FFC7CE",
+        "font_color": "#9C0006", "align": "center", "valign": "vcenter"
+    })
+    med_risk_curr_fmt = workbook.add_format({
+        "border": 1, "num_format": excel_curr, "bold": True,
+        "bg_color": "#FFEB9C", "font_color": "#9C6500", "valign": "vcenter"
+    })
+    med_risk_text_fmt = workbook.add_format({
+        "border": 1, "bold": True, "bg_color": "#FFEB9C",
+        "font_color": "#9C6500", "align": "center", "valign": "vcenter"
     })
     nq_fmt = workbook.add_format({
         "border": 1, "align": "center", "valign": "vcenter",
@@ -103,6 +121,9 @@ def generate_cs_excel(
         "bold": True, "font_size": 11, "font_color": "#FFFFFF",
         "bg_color": "#274E13", "align": "left", "valign": "vcenter", "indent": 1, "border": 1
     })
+    note_fmt = workbook.add_format({
+        "italic": True, "font_size": 9, "font_color": "#595959", "valign": "vcenter"
+    })
 
     # ==========================================================
     # SHEET 1: EXECUTIVE SUMMARY
@@ -111,12 +132,21 @@ def generate_cs_excel(
     ws_sum.hide_gridlines(2)
     ws_sum.set_row(0, 30)
     ws_sum.set_row(1, 20)
-    ws_sum.merge_range("A1:H1", project_name.upper(), title_fmt)
-    ws_sum.merge_range("A2:H2", subtitle_text, subtitle_fmt)
+    ws_sum.merge_range("A1:M1", project_name.upper(), title_fmt)
+    ws_sum.merge_range("A2:M2", subtitle_text, subtitle_fmt)
 
     # KPI Section
     ws_sum.set_row(3, 22)
-    ws_sum.merge_range("A4:D4", "Key Procurement Insights", section_fmt)
+    ws_sum.merge_range("A4:D4", "Key Procurement & Risk Insights", section_fmt)
+
+    total_flags = kpis.get("total_flags", 0)
+    high_flags = kpis.get("high_severity_flags", 0)
+    flag_summary_text = (
+        f"{total_flags} Alert(s) ({high_flags} High Risk)"
+        if total_flags > 0
+        else "0 Alerts (Clean)"
+    )
+    flag_kpi_fmt = high_risk_text_fmt if high_flags > 0 else (med_risk_text_fmt if total_flags > 0 else l1_text_fmt)
 
     kpi_rows = [
         ("Total BOQ Line Items", kpis["total_items"], center_fmt),
@@ -127,6 +157,7 @@ def generate_cs_excel(
         ("Savings vs Estimate (Overall L1)", kpis["l1_savings_vs_est"], l1_curr_fmt),
         ("Best Possible Split-Order Total", kpis["split_order_total"], kpi_val_fmt),
         ("Extra Savings via Split Order", kpis["extra_split_savings"], l1_curr_fmt),
+        ("Pricing & Scope Risk Alerts", flag_summary_text, flag_kpi_fmt),
     ]
 
     for i, (label, val, fmt) in enumerate(kpi_rows, start=4):
@@ -134,15 +165,16 @@ def generate_cs_excel(
         ws_sum.merge_range(i, 0, i, 1, label, kpi_label_fmt)
         ws_sum.merge_range(i, 2, i, 3, val, fmt)
 
-    # Vendor Ranking Table
-    start_row = 14
+    # Vendor Ranking & Commercial Terms Table
+    start_row = 15
     ws_sum.set_row(start_row, 22)
-    ws_sum.merge_range(start_row, 0, start_row, 7, f"Vendor Ranking Summary (Incl. {tax_label})", section_fmt)
+    ws_sum.merge_range(start_row, 0, start_row, 12, f"Vendor Ranking & Commercial Terms (Incl. {tax_label})", section_fmt)
     headers = [
-        "Rank", "Supplier Name", "Items Quoted", "Basic Total",
-        f"{tax_label} Total", "Grand Total", "Variance vs Est.", "Variance %"
+        "Rank", "Supplier Name", "Items Quoted", "Risk Flags", "Basic Total",
+        f"{tax_label} Total", "Grand Total", "Variance vs Est.", "Variance %",
+        "Delivery", "Payment Terms", "Validity", "Remarks"
     ]
-    ws_sum.set_row(start_row + 1, 26)
+    ws_sum.set_row(start_row + 1, 28)
     for col_idx, h in enumerate(headers):
         ws_sum.write(start_row + 1, col_idx, h, col_hdr_fmt)
 
@@ -150,17 +182,23 @@ def generate_cs_excel(
         excel_row = start_row + 2 + r_idx
         ws_sum.set_row(excel_row, 22)
         is_l1 = (row["Rank"] == "L1")
+        r_flags = int(row.get("Red_Flags", 0))
 
         ws_sum.write(excel_row, 0, row["Rank"], l1_text_fmt if is_l1 else center_fmt)
         ws_sum.write(excel_row, 1, row["Supplier"], l1_text_fmt if is_l1 else text_fmt)
         ws_sum.write(excel_row, 2, row["Items_Quoted"], center_fmt)
-        ws_sum.write(excel_row, 3, row["Basic_Total"], l1_curr_fmt if is_l1 else curr_fmt)
-        ws_sum.write(excel_row, 4, row["Tax_Total"], l1_curr_fmt if is_l1 else curr_fmt)
-        ws_sum.write(excel_row, 5, row["Grand_Total"], l1_curr_fmt if is_l1 else curr_fmt)
-        ws_sum.write(excel_row, 6, row["Variance_vs_Est"], curr_fmt)
-        ws_sum.write(excel_row, 7, row["Variance_Pct"] / 100.0, var_pct_fmt)
+        ws_sum.write(excel_row, 3, r_flags, high_risk_text_fmt if r_flags > 0 else l1_text_fmt)
+        ws_sum.write(excel_row, 4, row["Basic_Total"], l1_curr_fmt if is_l1 else curr_fmt)
+        ws_sum.write(excel_row, 5, row["Tax_Total"], l1_curr_fmt if is_l1 else curr_fmt)
+        ws_sum.write(excel_row, 6, row["Grand_Total"], l1_curr_fmt if is_l1 else curr_fmt)
+        ws_sum.write(excel_row, 7, row["Variance_vs_Est"], curr_fmt)
+        ws_sum.write(excel_row, 8, row["Variance_Pct"] / 100.0, var_pct_fmt)
+        ws_sum.write(excel_row, 9, row.get("Delivery", "-"), center_fmt)
+        ws_sum.write(excel_row, 10, row.get("Payment_Terms", "-"), center_fmt)
+        ws_sum.write(excel_row, 11, row.get("Validity", "-"), center_fmt)
+        ws_sum.write(excel_row, 12, row.get("Remarks", "-"), text_fmt)
 
-    sum_col_widths = [10, 30, 15, 20, 18, 20, 20, 14]
+    sum_col_widths = [8, 28, 13, 11, 18, 16, 18, 18, 12, 16, 20, 14, 26]
     for i, w in enumerate(sum_col_widths):
         ws_sum.set_column(i, i, w)
 
@@ -174,8 +212,14 @@ def generate_cs_excel(
     total_cols = 7 + (len(suppliers) * 2) + 4
     ws_cs.set_row(0, 30)
     ws_cs.set_row(1, 20)
+    ws_cs.set_row(2, 20)
     ws_cs.merge_range(0, 0, 0, total_cols - 1, f"{project_name.upper()} — DETAILED CS", title_fmt)
     ws_cs.merge_range(1, 0, 1, total_cols - 1, subtitle_text, subtitle_fmt)
+
+    # Color Legend Row (Row 2)
+    ws_cs.merge_range(2, 0, 2, 2, "GREEN = Item-wise L1 (Lowest)", l1_text_fmt)
+    ws_cs.merge_range(2, 3, 2, 5, f"RED = Abnormally Low (<= {low_flag_pct:g}%)", high_risk_text_fmt)
+    ws_cs.merge_range(2, 6, 2, 8, f"AMBER = Over-Budget (>= +{high_flag_pct:g}%)", med_risk_text_fmt)
 
     # Group Headers
     ws_cs.set_row(3, 22)
@@ -212,11 +256,12 @@ def generate_cs_excel(
         er = data_start_row + r_idx
         ws_cs.set_row(er, 22)
 
+        est_rate = float(row["Estimated_Rate"]) if pd.notna(row["Estimated_Rate"]) else 0.0
         ws_cs.write(er, 0, row["Item_Code"], center_fmt)
         ws_cs.write(er, 1, row["Description"], text_fmt)
         ws_cs.write(er, 2, row["Unit"], center_fmt)
         ws_cs.write(er, 3, row["Qty"], num_fmt)
-        ws_cs.write(er, 4, row["Estimated_Rate"], curr_fmt)
+        ws_cs.write(er, 4, est_rate, curr_fmt)
         ws_cs.write(er, 5, row["Tax_Percent"] / 100.0, pct_fmt)
         ws_cs.write(er, 6, row["Est_Total"], curr_fmt)
 
@@ -230,7 +275,16 @@ def generate_cs_excel(
                 ws_cs.write(er, r_col, "Not Quoted", nq_fmt)
                 ws_cs.write(er, t_col, "-", nq_fmt)
             else:
-                cell_fmt = l1_curr_fmt if sup == best_sup else curr_fmt
+                dev_pct = ((float(rate_val) - est_rate) / est_rate * 100.0) if est_rate > 0 else 0.0
+                if est_rate > 0 and dev_pct <= low_flag_pct:
+                    cell_fmt = high_risk_curr_fmt
+                elif sup == best_sup:
+                    cell_fmt = l1_curr_fmt
+                elif est_rate > 0 and dev_pct >= high_flag_pct:
+                    cell_fmt = med_risk_curr_fmt
+                else:
+                    cell_fmt = curr_fmt
+
                 ws_cs.write(er, r_col, rate_val, cell_fmt)
                 ws_cs.write(er, t_col, tot_val, cell_fmt)
 
@@ -312,9 +366,8 @@ def generate_cs_excel(
             ws_po.set_row(cur_row, 24)
             ws_po.merge_range(cur_row, 0, cur_row, 5, f"SUBTOTAL PO VALUE — {sup}", total_label_fmt)
             ws_po.write(cur_row, 6, sup_total, total_curr_fmt)
-            cur_row += 2  # Blank spacing row before next vendor
+            cur_row += 2
 
-        # Overall Split Order Grand Total
         ws_po.set_row(cur_row, 26)
         ws_po.merge_range(cur_row, 0, cur_row, 5, f"COMBINED SPLIT-ORDER GRAND TOTAL (INCL. {tax_label.upper()})", total_label_fmt)
         ws_po.write(cur_row, 6, float(valid_l1["L1_Total"].sum()), total_curr_fmt)
@@ -323,29 +376,68 @@ def generate_cs_excel(
     for i, w in enumerate(po_widths):
         ws_po.set_column(i, i, w)
 
+    # ==========================================================
+    # SHEET 4: RISK & ANOMALY AUDIT
+    # ==========================================================
+    ws_risk = workbook.add_worksheet("Risk & Anomaly Audit")
+    ws_risk.hide_gridlines(2)
+    ws_risk.set_row(0, 30)
+    ws_risk.set_row(1, 20)
+    ws_risk.merge_range("A1:I1", "PRICING ANOMALIES, MISSING QUOTES & RISK AUDIT", title_fmt)
+    ws_risk.merge_range("A2:I2", subtitle_text, subtitle_fmt)
+
+    ws_risk.set_row(3, 20)
+    ws_risk.merge_range(
+        "A4:I4",
+        f"Audit Thresholds: Abnormally Low <= {low_flag_pct:g}% vs Estimate  |  Over-Budget >= +{high_flag_pct:g}% vs Estimate  |  Missing / Not Quoted Items Flagged as High Risk",
+        note_fmt,
+    )
+
+    if anomalies_df is None or anomalies_df.empty:
+        ws_risk.set_row(5, 28)
+        ws_risk.merge_range(
+            "A6:I6",
+            "CLEAN AUDIT: All supplier quotes are complete and within normal budget thresholds (0 anomalies detected).",
+            l1_text_fmt,
+        )
+    else:
+        risk_headers = [
+            "Severity", "Flag Type", "Item Code", "Description", "Supplier",
+            "Est. Rate", "Quoted Rate", "Deviation %", "Recommended Action"
+        ]
+        ws_risk.set_row(4, 26)
+        for c_idx, h in enumerate(risk_headers):
+            ws_risk.write(4, c_idx, h, col_hdr_fmt)
+
+        for r_idx, row in anomalies_df.iterrows():
+            er = 5 + r_idx
+            ws_risk.set_row(er, 24)
+            is_high = (row["Severity"] == "High")
+            badge_fmt = high_risk_text_fmt if is_high else med_risk_text_fmt
+
+            ws_risk.write(er, 0, row["Severity"], badge_fmt)
+            ws_risk.write(er, 1, row["Flag_Type"], badge_fmt)
+            ws_risk.write(er, 2, row["Item_Code"], center_fmt)
+            ws_risk.write(er, 3, row["Description"], text_fmt)
+            ws_risk.write(er, 4, row["Supplier"], text_fmt)
+            ws_risk.write(er, 5, row["Est_Rate"], curr_fmt)
+
+            if pd.isna(row["Quoted_Rate"]):
+                ws_risk.write(er, 6, "Not Quoted", nq_fmt)
+            else:
+                ws_risk.write(er, 6, row["Quoted_Rate"], high_risk_curr_fmt if is_high else med_risk_curr_fmt)
+
+            if pd.isna(row["Deviation_Pct"]):
+                ws_risk.write(er, 7, "-", nq_fmt)
+            else:
+                ws_risk.write(er, 7, float(row["Deviation_Pct"]) / 100.0, var_pct_fmt)
+
+            ws_risk.write(er, 8, row["Recommended_Action"], text_fmt)
+
+    risk_widths = [12, 18, 12, 32, 26, 16, 16, 14, 42]
+    for i, w in enumerate(risk_widths):
+        ws_risk.set_column(i, i, w)
+
     workbook.close()
     output.seek(0)
     return output.getvalue()
-
-
-# Local test block (KWD 3-decimal 3-sheet output test)
-if __name__ == "__main__":
-    master_df = load_file("sample_data/master_boq.xlsx")
-    supplier_dfs = {}
-    for path in sorted(glob.glob("sample_data/quote_*.xlsx")):
-        filename = os.path.basename(path)
-        sup_name = filename.replace("quote_", "").replace(".xlsx", "").replace("_", " ")
-        supplier_dfs[sup_name] = load_file(path)
-
-    result = compare_quotes(master_df, supplier_dfs, currency_code="KWD", tax_override=0.0)
-    excel_bytes = generate_cs_excel(
-        result,
-        project_name="Al-Ahmadi MEP Supply Package — BOQ Evaluation",
-        prepared_by="Procurement Desk",
-    )
-
-    out_path = "Comparative_Statement_KWD.xlsx"
-    with open(out_path, "wb") as f:
-        f.write(excel_bytes)
-
-    print(f"Done! 3-Sheet Client-Ready Excel ban gaya hai: {out_path}")
