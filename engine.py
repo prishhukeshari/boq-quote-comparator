@@ -1,5 +1,3 @@
-import os
-import glob
 import pandas as pd
 
 
@@ -44,22 +42,96 @@ def _find_tax_column(df: pd.DataFrame):
     return None
 
 
+def detect_anomalies(
+    comp_df: pd.DataFrame,
+    supplier_names: list,
+    low_flag_pct: float = -25.0,
+    high_flag_pct: float = 20.0,
+) -> pd.DataFrame:
+    cols = [
+        "Severity", "Flag_Type", "Item_Code", "Description", "Supplier",
+        "Est_Rate", "Quoted_Rate", "Deviation_Pct", "Recommended_Action"
+    ]
+    flags = []
+
+    for _, row in comp_df.iterrows():
+        code = row["Item_Code"]
+        desc = row["Description"]
+        est_rate = float(row["Estimated_Rate"]) if pd.notna(row["Estimated_Rate"]) else 0.0
+
+        for sup in supplier_names:
+            q_rate = row.get(f"{sup}__Rate")
+
+            if pd.isna(q_rate):
+                flags.append({
+                    "Severity": "High",
+                    "Flag_Type": "Not Quoted",
+                    "Item_Code": code,
+                    "Description": desc,
+                    "Supplier": sup,
+                    "Est_Rate": est_rate,
+                    "Quoted_Rate": pd.NA,
+                    "Deviation_Pct": pd.NA,
+                    "Recommended_Action": "Request missing quote or exclude vendor from full-package award.",
+                })
+                continue
+
+            q_rate_f = float(q_rate)
+            if est_rate > 0:
+                dev_pct = round(((q_rate_f - est_rate) / est_rate) * 100.0, 2)
+                if dev_pct <= low_flag_pct:
+                    flags.append({
+                        "Severity": "High",
+                        "Flag_Type": "Abnormally Low",
+                        "Item_Code": code,
+                        "Description": desc,
+                        "Supplier": sup,
+                        "Est_Rate": est_rate,
+                        "Quoted_Rate": q_rate_f,
+                        "Deviation_Pct": dev_pct,
+                        "Recommended_Action": "Verify technical spec, UOM, or pricing typo before awarding L1.",
+                    })
+                elif dev_pct >= high_flag_pct:
+                    flags.append({
+                        "Severity": "Medium",
+                        "Flag_Type": "Over-Budget",
+                        "Item_Code": code,
+                        "Description": desc,
+                        "Supplier": sup,
+                        "Est_Rate": est_rate,
+                        "Quoted_Rate": q_rate_f,
+                        "Deviation_Pct": dev_pct,
+                        "Recommended_Action": "Negotiate rate down or confirm if premium brand/spec is quoted.",
+                    })
+
+    if not flags:
+        return pd.DataFrame(columns=cols)
+
+    anomalies_df = pd.DataFrame(flags)
+    sev_order = {"High": 0, "Medium": 1, "Low": 2}
+    anomalies_df["_sev_rank"] = anomalies_df["Severity"].map(sev_order).fillna(9)
+    anomalies_df = (
+        anomalies_df.sort_values(by=["_sev_rank", "Item_Code", "Supplier"])
+        .drop(columns=["_sev_rank"])
+        .reset_index(drop=True)
+    )
+    return anomalies_df
+
+
 def compare_quotes(
     master_df: pd.DataFrame,
     supplier_dfs: dict,
     currency_code: str = "KWD",
     tax_override=None,
     tax_label: str = None,
+    low_flag_pct: float = -25.0,
+    high_flag_pct: float = 20.0,
+    commercial_terms: dict = None,
 ):
-    """
-    Master BOQ aur multiple supplier quotes ko compare karta hai.
-    - currency_code: 'KWD', 'INR', 'USD', 'GBP', 'AED', 'BHD', 'OMR'
-    - tax_override: None (file ka tax use kare) ya float (e.g., 0.0, 5.0, 18.0)
-    - tax_label: 'VAT', 'GST', 'Tax' (None hone par currency ka default use hoga)
-    """
     cfg = CURRENCIES.get(currency_code, CURRENCIES["USD"])
     dec = cfg["decimals"]
     active_tax_label = tax_label or cfg["tax_label"]
+    commercial_terms = commercial_terms or {}
 
     boq = master_df.copy()
     boq["Item_Code"] = boq["Item_Code"].astype(str).str.strip()
@@ -67,7 +139,6 @@ def compare_quotes(
     boq["Qty"] = pd.to_numeric(boq["Qty"], errors="coerce").fillna(0.0)
     boq["Estimated_Rate"] = pd.to_numeric(boq["Estimated_Rate"], errors="coerce").fillna(0.0)
 
-    # Master BOQ Tax %
     if tax_override is not None:
         boq["Tax_Percent"] = float(tax_override)
     else:
@@ -77,7 +148,6 @@ def compare_quotes(
         else:
             boq["Tax_Percent"] = cfg["default_tax"]
 
-    # Master BOQ totals
     boq["Est_Basic"] = (boq["Qty"] * boq["Estimated_Rate"]).round(dec)
     boq["Est_Tax"] = (boq["Est_Basic"] * (boq["Tax_Percent"] / 100.0)).round(dec)
     boq["Est_Total"] = (boq["Est_Basic"] + boq["Est_Tax"]).round(dec)
@@ -90,14 +160,11 @@ def compare_quotes(
     vendor_summary_rows = []
     total_items = len(comp)
 
-    # Har supplier ka merge aur calculation
     for sup in supplier_names:
         sdf = supplier_dfs[sup].copy()
         sdf["Item_Code"] = sdf["Item_Code"].astype(str).str.strip()
         sdf = sdf.drop_duplicates(subset=["Item_Code"], keep="last")
         sdf["Quoted_Rate"] = pd.to_numeric(sdf["Quoted_Rate"], errors="coerce")
-
-        # 0 ya negative rate ko Not Quoted (NaN) treat karna
         sdf.loc[sdf["Quoted_Rate"] <= 0, "Quoted_Rate"] = pd.NA
 
         if tax_override is not None:
@@ -136,6 +203,7 @@ def compare_quotes(
         variance_amt = round(sup_grand_total - est_grand_total, dec)
         variance_pct = round((variance_amt / est_grand_total * 100.0), 2) if est_grand_total > 0 else 0.0
 
+        terms = commercial_terms.get(sup, {})
         vendor_summary_rows.append({
             "Supplier": sup,
             "Quoted_Count": quoted_count,
@@ -146,9 +214,12 @@ def compare_quotes(
             "Grand_Total": sup_grand_total,
             "Variance_vs_Est": variance_amt,
             "Variance_Pct": variance_pct,
+            "Delivery": str(terms.get("Delivery", "") or "-").strip(),
+            "Payment_Terms": str(terms.get("Payment_Terms", "") or "-").strip(),
+            "Validity": str(terms.get("Validity", "") or "-").strip(),
+            "Remarks": str(terms.get("Remarks", "") or "-").strip(),
         })
 
-    # Item-wise L1 Selection
     l1_suppliers, l1_rates, l1_totals = [], [], []
     for _, row in comp.iterrows():
         valid_totals = {
@@ -171,8 +242,16 @@ def compare_quotes(
     comp["L1_Total"] = l1_totals
     comp["Savings_vs_Est"] = (comp["Est_Total"] - comp["L1_Total"]).round(dec)
 
-    # Vendor Ranking: Complete quotes first -> higher items quoted -> lowest Grand Total
+    anomalies_df = detect_anomalies(
+        comp,
+        supplier_names,
+        low_flag_pct=low_flag_pct,
+        high_flag_pct=high_flag_pct,
+    )
+    flag_counts = anomalies_df["Supplier"].value_counts().to_dict() if not anomalies_df.empty else {}
+
     vendor_summary_df = pd.DataFrame(vendor_summary_rows)
+    vendor_summary_df["Red_Flags"] = vendor_summary_df["Supplier"].map(flag_counts).fillna(0).astype(int)
     vendor_summary_df = vendor_summary_df.sort_values(
         by=["Is_Complete", "Quoted_Count", "Grand_Total"],
         ascending=[False, False, True],
@@ -180,17 +259,19 @@ def compare_quotes(
 
     vendor_summary_df["Rank"] = [f"L{i+1}" for i in range(len(vendor_summary_df))]
     cols_order = [
-        "Rank", "Supplier", "Items_Quoted", "Basic_Total",
-        "Tax_Total", "Grand_Total", "Variance_vs_Est", "Variance_Pct", "Is_Complete"
+        "Rank", "Supplier", "Items_Quoted", "Red_Flags", "Basic_Total",
+        "Tax_Total", "Grand_Total", "Variance_vs_Est", "Variance_Pct",
+        "Delivery", "Payment_Terms", "Validity", "Remarks", "Is_Complete"
     ]
     vendor_summary_df = vendor_summary_df[cols_order]
 
-    # KPIs
     est_total = round(float(comp["Est_Total"].sum()), dec)
     overall_l1_row = vendor_summary_df.iloc[0]
     overall_l1_vendor = overall_l1_row["Supplier"]
     overall_l1_total = round(float(overall_l1_row["Grand_Total"]), dec)
     split_order_total = round(float(comp["L1_Total"].sum()), dec)
+    total_flags = int(len(anomalies_df))
+    high_flags = int((anomalies_df["Severity"] == "High").sum()) if not anomalies_df.empty else 0
 
     kpis = {
         "total_items": total_items,
@@ -202,6 +283,8 @@ def compare_quotes(
         "split_order_total": split_order_total,
         "split_savings_vs_est": round(est_total - split_order_total, dec),
         "extra_split_savings": round(overall_l1_total - split_order_total, dec),
+        "total_flags": total_flags,
+        "high_severity_flags": high_flags,
     }
 
     meta = {
@@ -211,36 +294,15 @@ def compare_quotes(
         "excel_fmt": cfg["excel_fmt"],
         "tax_label": active_tax_label,
         "tax_override": tax_override,
+        "low_flag_pct": low_flag_pct,
+        "high_flag_pct": high_flag_pct,
     }
 
     return {
         "comparison_df": comp,
         "vendor_summary_df": vendor_summary_df,
+        "anomalies_df": anomalies_df,
         "kpis": kpis,
         "supplier_names": supplier_names,
         "meta": meta,
     }
-
-
-# Local test block (INR 18% GST aur KWD 0% Tax dono check karne ke liye)
-if __name__ == "__main__":
-    master_df = load_file("sample_data/master_boq.xlsx")
-    supplier_dfs = {}
-    for path in sorted(glob.glob("sample_data/quote_*.xlsx")):
-        filename = os.path.basename(path)
-        sup_name = filename.replace("quote_", "").replace(".xlsx", "").replace("_", " ")
-        supplier_dfs[sup_name] = load_file(path)
-
-    # Test 1: INR with 18% GST
-    res_inr = compare_quotes(master_df, supplier_dfs, currency_code="INR", tax_override=18.0)
-    k1 = res_inr["kpis"]
-    print("\n=== TEST 1: INR (18% GST, 2 decimals) ===")
-    print(f"Overall L1   : {k1['overall_l1_vendor']} | {format_money(k1['overall_l1_total'], 'INR')}")
-    print(f"Split Order  : {format_money(k1['split_order_total'], 'INR')} (Extra Savings: {format_money(k1['extra_split_savings'], 'INR')})")
-
-    # Test 2: KWD with 0% Tax (3 decimals)
-    res_kwd = compare_quotes(master_df, supplier_dfs, currency_code="KWD", tax_override=0.0)
-    k2 = res_kwd["kpis"]
-    print("\n=== TEST 2: KWD (0% Tax, 3 decimals) ===")
-    print(f"Overall L1   : {k2['overall_l1_vendor']} | {format_money(k2['overall_l1_total'], 'KWD')}")
-    print(f"Split Order  : {format_money(k2['split_order_total'], 'KWD')} (Extra Savings: {format_money(k2['extra_split_savings'], 'KWD')})")
