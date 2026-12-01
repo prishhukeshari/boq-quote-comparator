@@ -3,9 +3,15 @@ import os
 import re
 import pandas as pd
 import streamlit as st
-from engine import CURRENCIES, format_money, load_file, compare_quotes
+from engine import CURRENCIES, format_money, compare_quotes
 from exporter import generate_cs_excel
 from pdf_parser import extract_quote_from_pdf
+from file_mapper import (
+    get_sheet_names,
+    smart_load_table,
+    auto_detect_mapping,
+    apply_mapping,
+)
 
 st.set_page_config(
     page_title="BOQ & Supplier Quote Comparator",
@@ -41,7 +47,7 @@ def make_excel_template(df: pd.DataFrame) -> bytes:
 
 def clean_supplier_name(filename: str) -> str:
     name = os.path.splitext(filename)[0]
-    for prefix in ("quote_", "Quote_", "QUOTE_"):
+    for prefix in ("messy_quote_", "quote_", "Quote_", "QUOTE_"):
         if name.startswith(prefix):
             name = name[len(prefix):]
     return name.replace("_", " ").strip()
@@ -87,36 +93,111 @@ def get_demo_data(currency_code: str):
     return m_df, s_dfs
 
 
-def parse_uploaded_quotes(quote_files, master_df):
-    """Excel, CSV aur PDF supplier quotes ko parse karke dicts return karta hai."""
-    parsed_dfs = {}
-    pdf_info = {}
+def _pick_col(label: str, columns: list, default_col, key: str):
+    """Dropdown selector with '-- Not Mapped --' option."""
+    options = ["-- Not Mapped --"] + columns
+    idx = (columns.index(default_col) + 1) if (default_col in columns) else 0
+    choice = st.selectbox(label, options=options, index=idx, key=key)
+    return None if choice == "-- Not Mapped --" else choice
 
-    for qf in quote_files:
-        sup_name = clean_supplier_name(qf.name)
-        ext = os.path.splitext(qf.name)[1].lower()
 
-        if ext == ".pdf":
-            pdf_df, method, warns = extract_quote_from_pdf(qf, master_df=master_df)
-            parsed_dfs[sup_name] = pdf_df
-            pdf_info[sup_name] = {
-                "filename": qf.name,
-                "method": method,
-                "warnings": warns,
-            }
-        else:
-            sdf = load_file(qf)
-            if not {"Item_Code", "Quoted_Rate"}.issubset(set(sdf.columns)):
-                st.error(f"'{qf.name}' must contain 'Item_Code' and 'Quoted_Rate' columns.")
-                st.stop()
-            parsed_dfs[sup_name] = sdf
+def render_smart_file_mapper(uploaded_file, role: str, key_prefix: str):
+    """
+    Excel/CSV file ke liye sheet selection, header row override aur column mapping UI render karta hai.
+    Returns: (clean_df, is_valid, missing_fields)
+    """
+    sheets = get_sheet_names(uploaded_file)
+    selected_sheet = None
+    if len(sheets) > 1:
+        selected_sheet = st.selectbox(
+            "Select Sheet",
+            options=sheets,
+            index=0,
+            key=f"{key_prefix}_sheet",
+        )
+    elif len(sheets) == 1:
+        selected_sheet = sheets[0]
 
-    return parsed_dfs, pdf_info
+    # Auto-detect header row first
+    _, auto_hdr_idx, _ = smart_load_table(uploaded_file, sheet_name=selected_sheet)
+
+    hdr_row_1based = st.number_input(
+        "Header Row (Excel Row #)",
+        min_value=1,
+        max_value=50,
+        value=int(auto_hdr_idx) + 1,
+        step=1,
+        key=f"{key_prefix}_hdr_{selected_sheet}",
+    )
+
+    raw_df, _, _ = smart_load_table(
+        uploaded_file,
+        sheet_name=selected_sheet,
+        header_row_override=int(hdr_row_1based) - 1,
+    )
+    cols = list(raw_df.columns)
+    auto_map = auto_detect_mapping(cols, role=role)
+
+    if role == "boq":
+        c1, c2, c3 = st.columns(3)
+        with c1:
+            m_code = _pick_col("Item Code *", cols, auto_map.get("Item_Code"), f"{key_prefix}_code")
+            m_desc = _pick_col("Description", cols, auto_map.get("Description"), f"{key_prefix}_desc")
+        with c2:
+            m_unit = _pick_col("Unit / UOM", cols, auto_map.get("Unit"), f"{key_prefix}_unit")
+            m_qty = _pick_col("Quantity *", cols, auto_map.get("Qty"), f"{key_prefix}_qty")
+        with c3:
+            m_est = _pick_col("Estimated Rate *", cols, auto_map.get("Estimated_Rate"), f"{key_prefix}_est")
+            m_tax = _pick_col("Tax / VAT % (Optional)", cols, auto_map.get("Tax_Percent"), f"{key_prefix}_tax")
+
+        mapping = {
+            "Item_Code": m_code,
+            "Description": m_desc,
+            "Unit": m_unit,
+            "Qty": m_qty,
+            "Estimated_Rate": m_est,
+            "Tax_Percent": m_tax,
+        }
+        missing = [k for k in ("Item_Code", "Qty", "Estimated_Rate") if not mapping.get(k)]
+    else:
+        c1, c2, c3 = st.columns(3)
+        with c1:
+            m_code = _pick_col("Item Code *", cols, auto_map.get("Item_Code"), f"{key_prefix}_code")
+        with c2:
+            m_rate = _pick_col("Quoted Unit Rate *", cols, auto_map.get("Quoted_Rate"), f"{key_prefix}_rate")
+        with c3:
+            m_tax = _pick_col("Tax / VAT % (Optional)", cols, auto_map.get("Tax_Percent"), f"{key_prefix}_tax")
+
+        mapping = {
+            "Item_Code": m_code,
+            "Quoted_Rate": m_rate,
+            "Tax_Percent": m_tax,
+        }
+        missing = [k for k in ("Item_Code", "Quoted_Rate") if not mapping.get(k)]
+
+    if missing:
+        st.error(f"Missing required mapping for **{uploaded_file.name}**: {', '.join(missing)}")
+        return pd.DataFrame(), False, missing
+
+    clean_df = apply_mapping(raw_df, mapping, role=role)
+    st.caption(f"Detected **{len(clean_df)}** valid line items from `{uploaded_file.name}` (Header Row {int(hdr_row_1based)}).")
+    return clean_df, True, []
+
+
+def _needs_mapping_attention(file_obj, role: str) -> bool:
+    """Quick pre-check: kya kisi file mein required column auto-detect nahi ho paya?"""
+    try:
+        raw_df, _, _ = smart_load_table(file_obj)
+        auto_map = auto_detect_mapping(list(raw_df.columns), role=role)
+        req = ("Item_Code", "Qty", "Estimated_Rate") if role == "boq" else ("Item_Code", "Quoted_Rate")
+        return any(not auto_map.get(k) for k in req)
+    except Exception:
+        return True
 
 
 # --- Header ---
 st.title("📊 Automated BOQ & Supplier Quote Comparator")
-st.caption("Upload your Master BOQ and supplier quotations (Excel, CSV, or PDF) to generate instant L1/L2/L3 rankings, split-order PO savings, and a client-ready Excel Comparative Statement.")
+st.caption("Upload any Master BOQ and supplier quotations (Excel, CSV, or PDF) — messy headers and custom column names are auto-mapped for instant L1/L2/L3 rankings and client-ready Excel CS.")
 
 # --- Sidebar ---
 with st.sidebar:
@@ -174,7 +255,7 @@ with st.sidebar:
     st.divider()
     st.header("3. Quick Demo")
     use_demo = st.checkbox("Load Sample Data (Demo)", value=False)
-    st.caption("Tip: With Demo ticked, you can also upload a PDF quote above to compare it directly against the demo suppliers.")
+    st.caption("Tip: With Demo ticked, you can also upload a messy Excel or PDF quote above to compare it against the demo suppliers.")
 
     st.divider()
     st.header("4. Standard Templates")
@@ -199,39 +280,107 @@ with st.sidebar:
         use_container_width=True,
     )
 
-# --- Load Data Logic ---
+# --- Load & Map Data Logic ---
 master_df = None
 supplier_dfs = {}
 pdf_info = {}
 
-if master_file and quote_files:
-    try:
-        master_df = load_file(master_file)
-        req_boq_cols = {"Item_Code", "Description", "Unit", "Qty", "Estimated_Rate"}
-        if not req_boq_cols.issubset(set(master_df.columns)):
-            st.error(f"Master BOQ is missing required columns: {', '.join(sorted(req_boq_cols))}")
-            st.stop()
+excel_quote_files = [qf for qf in (quote_files or []) if not qf.name.lower().endswith(".pdf")]
+pdf_quote_files = [qf for qf in (quote_files or []) if qf.name.lower().endswith(".pdf")]
 
-        supplier_dfs, pdf_info = parse_uploaded_quotes(quote_files, master_df)
-    except Exception as e:
-        st.error(f"Error reading uploaded files: {e}")
+if master_file and not quote_files:
+    st.info("Master BOQ uploaded! Now upload at least one **Supplier Quote (.xlsx / .csv / .pdf)** in the left sidebar to run the comparison.")
+    st.stop()
+
+if master_file and quote_files:
+    needs_attention = _needs_mapping_attention(master_file, "boq") or any(
+        _needs_mapping_attention(qf, "quote") for qf in excel_quote_files
+    )
+    exp_label = (
+        "⚠️ Action Needed: Map Missing Columns"
+        if needs_attention
+        else "🔧 Smart File & Column Mapping (Auto-Detected — Click to Adjust)"
+    )
+
+    all_valid = True
+    with st.expander(exp_label, expanded=needs_attention):
+        st.markdown(f"#### Master BOQ — `{master_file.name}`")
+        master_df, boq_ok, _ = render_smart_file_mapper(master_file, role="boq", key_prefix=f"boq_{master_file.name}")
+        if not boq_ok or master_df.empty:
+            all_valid = False
+
+        if excel_quote_files:
+            st.divider()
+            for idx, qf in enumerate(excel_quote_files):
+                sup_name = clean_supplier_name(qf.name)
+                if sup_name in supplier_dfs:
+                    sup_name = f"{sup_name} ({idx + 1})"
+                st.markdown(f"#### Supplier Quote: {sup_name} — `{qf.name}`")
+                q_df, q_ok, _ = render_smart_file_mapper(qf, role="quote", key_prefix=f"q_{idx}_{qf.name}")
+                if not q_ok:
+                    all_valid = False
+                else:
+                    supplier_dfs[sup_name] = q_df
+
+    if not all_valid:
+        st.warning("Please map the required columns marked with `*` above to generate the comparison.")
         st.stop()
+
+    # Parse any uploaded PDF quotes against the mapped Master BOQ
+    for idx, qf in enumerate(pdf_quote_files):
+        sup_name = clean_supplier_name(qf.name)
+        if sup_name in supplier_dfs:
+            sup_name = f"{sup_name} (PDF {idx + 1})"
+        pdf_df, method, warns = extract_quote_from_pdf(qf, master_df=master_df)
+        supplier_dfs[sup_name] = pdf_df
+        pdf_info[sup_name] = {"filename": qf.name, "method": method, "warnings": warns}
 
 elif use_demo:
     master_df, supplier_dfs = get_demo_data(currency_code)
-    if quote_files:
-        try:
-            extra_dfs, pdf_info = parse_uploaded_quotes(quote_files, master_df)
-            supplier_dfs.update(extra_dfs)
-            st.info(f"Demo Mode active ({currency_code}) + **{len(extra_dfs)} uploaded quote(s)** added to comparison.")
-        except Exception as e:
-            st.error(f"Error reading uploaded quote files: {e}")
+
+    if excel_quote_files:
+        needs_attention = any(_needs_mapping_attention(qf, "quote") for qf in excel_quote_files)
+        exp_label = (
+            "⚠️ Action Needed: Map Uploaded Quote Columns"
+            if needs_attention
+            else "🔧 Uploaded Quote Column Mapping (Auto-Detected — Click to Adjust)"
+        )
+        all_valid = True
+        with st.expander(exp_label, expanded=needs_attention):
+            for idx, qf in enumerate(excel_quote_files):
+                sup_name = clean_supplier_name(qf.name)
+                if sup_name in supplier_dfs:
+                    sup_name = f"{sup_name} (Uploaded {idx + 1})"
+                st.markdown(f"#### Uploaded Supplier Quote: {sup_name} — `{qf.name}`")
+                q_df, q_ok, _ = render_smart_file_mapper(qf, role="quote", key_prefix=f"demo_q_{idx}_{qf.name}")
+                if not q_ok:
+                    all_valid = False
+                else:
+                    supplier_dfs[sup_name] = q_df
+        if not all_valid:
+            st.warning("Please map the required columns marked with `*` above.")
             st.stop()
+
+    for idx, qf in enumerate(pdf_quote_files):
+        sup_name = clean_supplier_name(qf.name)
+        if sup_name in supplier_dfs:
+            sup_name = f"{sup_name} (PDF {idx + 1})"
+        pdf_df, method, warns = extract_quote_from_pdf(qf, master_df=master_df)
+        supplier_dfs[sup_name] = pdf_df
+        pdf_info[sup_name] = {"filename": qf.name, "method": method, "warnings": warns}
+
+    extra_count = len(excel_quote_files) + len(pdf_quote_files)
+    if extra_count > 0:
+        st.info(f"Demo Mode active ({currency_code}) + **{extra_count} uploaded quote(s)** added to comparison.")
     else:
         st.info(f"Demo Mode active — Loaded sample BOQ & 3 supplier quotes in **{currency_code}**.")
 
 else:
     st.info("Upload your **Master BOQ** and **Supplier Quotes (Excel / CSV / PDF)** from the left sidebar to begin, or tick **Load Sample Data (Demo)** to test instantly.")
+    st.stop()
+
+if master_df is None or master_df.empty or not supplier_dfs:
+    st.error("No valid BOQ items or supplier quotes found to compare.")
     st.stop()
 
 # --- PDF Extraction Review & Live Edit ---
