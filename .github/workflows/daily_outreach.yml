@@ -45,7 +45,7 @@ jobs:
 
       - name: Run Daily Outreach Engine
         env:
-          SENDER_NAME: "Priyansh"
+          SENDER_NAME: "Priyanshu"
           GMAIL_USER: ${{ secrets.GMAIL_USER }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
         run: python send_outreach.py
