@@ -3,7 +3,7 @@ name: Kuwait Daily B2B Outreach
 on:
   schedule:
     # 07:30 UTC = 10:30 AM Kuwait Time (Sun-Thu = Kuwait working days)
-    - cron: '30 7 * * 0,1,2,3,4'
+    - cron: '30 5 * * 0,1,2,3,4'
   workflow_dispatch:
 
 concurrency:
