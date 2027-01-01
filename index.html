@@ -8,80 +8,29 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
-    :root {
-      --navy: #071739;
-      --slate: #4B6382;
-      --steel: #A4B5C4;
-      --mist: #CDD5DB;
-      --bronze: #A68868;
-      --gold: #E3C39D;
-      --canvas: #F4F6F8;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      background: var(--canvas);
-      color: var(--navy);
-      font-family: "Plus Jakarta Sans", sans-serif;
-    }
-    header {
-      background: var(--navy);
-      color: var(--gold);
-      padding: 20px 32px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      border-bottom: 1px solid var(--bronze);
-    }
-    h1 {
-      margin: 0;
-      font-family: "Playfair Display", serif;
-      font-size: 1.5rem;
-      letter-spacing: 0.02em;
-    }
-    .tag {
-      font-family: "JetBrains Mono", monospace;
-      font-size: 0.78rem;
-      color: var(--mist);
-      border: 1px solid var(--slate);
-      padding: 6px 10px;
-      border-radius: 6px;
-    }
-    main { max-width: 1120px; margin: 28px auto; padding: 0 20px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
-    .card {
-      background: #fff;
-      border: 1px solid var(--mist);
-      border-radius: 12px;
-      padding: 18px;
-    }
-    .kpi { font-family: "JetBrains Mono", monospace; font-size: 1.45rem; color: var(--navy); margin-top: 6px; }
-    .label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--slate); }
-    .panel {
-      margin-top: 20px;
-      background: #fff;
-      border: 1px solid var(--mist);
-      border-radius: 12px;
-      padding: 20px;
-    }
-    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.92rem; }
-    th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--mist); }
-    th { color: var(--slate); font-size: 0.78rem; text-transform: uppercase; }
-    .mono { font-family: "JetBrains Mono", monospace; }
-    .l1 { color: #0b5d3b; font-weight: 600; }
-    .outlier { color: #8c2d19; font-weight: 600; }
-    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
-    button, a.btn {
-      background: var(--navy);
-      color: var(--gold);
-      border: 1px solid var(--bronze);
-      padding: 10px 16px;
-      border-radius: 8px;
-      font-weight: 600;
-      text-decoration: none;
-      cursor: pointer;
-    }
-    button.secondary { background: #fff; color: var(--navy); border-color: var(--slate); }
+    :root { --navy:#071739; --slate:#4B6382; --steel:#A4B5C4; --mist:#CDD5DB; --bronze:#A68868; --gold:#E3C39D; --canvas:#F4F6F8; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--canvas); color:var(--navy); font-family:"Plus Jakarta Sans",sans-serif; }
+    header { background:var(--navy); color:var(--gold); padding:20px 32px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--bronze); flex-wrap:wrap; gap:12px; }
+    h1 { margin:0; font-family:"Playfair Display",serif; font-size:1.5rem; letter-spacing:0.02em; }
+    .tag { font-family:"JetBrains Mono",monospace; font-size:0.78rem; color:var(--mist); border:1px solid var(--slate); padding:6px 10px; border-radius:6px; }
+    main { max-width:1120px; margin:28px auto; padding:0 20px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px; }
+    .card, .panel { background:#fff; border:1px solid var(--mist); border-radius:12px; padding:18px 20px; }
+    .panel { margin-top:20px; }
+    .kpi { font-family:"JetBrains Mono",monospace; font-size:1.45rem; color:var(--navy); margin-top:6px; }
+    .label { font-size:0.75rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--slate); }
+    table { width:100%; border-collapse:collapse; margin-top:14px; font-size:0.9rem; }
+    th, td { text-align:left; padding:11px 10px; border-bottom:1px solid var(--mist); }
+    th { color:var(--slate); font-size:0.75rem; text-transform:uppercase; }
+    .mono { font-family:"JetBrains Mono",monospace; }
+    .l1 { color:#0b5d3b; font-weight:600; }
+    .outlier { color:#8c2d19; font-weight:600; }
+    .actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; align-items:center; }
+    button, a.btn, label.upload { background:var(--navy); color:var(--gold); border:1px solid var(--bronze); padding:10px 16px; border-radius:8px; font-weight:600; font-size:0.86rem; text-decoration:none; cursor:pointer; display:inline-block; }
+    button.secondary, a.btn.secondary { background:#fff; color:var(--navy); border-color:var(--slate); }
+    input[type=file] { display:none; }
+    .note { font-size:0.8rem; color:var(--slate); margin-top:8px; }
   </style>
 </head>
 <body>
@@ -94,43 +43,83 @@
   </header>
   <main>
     <div class="grid">
-      <div class="card"><div class="label">Engine Suite</div><div class="kpi">6,785 Phases</div></div>
-      <div class="card"><div class="label">Active Market</div><div class="kpi">KWD / OMR</div></div>
-      <div class="card"><div class="label">Compliance</div><div class="kpi">ISO · JSRS</div></div>
+      <div class="card"><div class="label">Total BOQ Items</div><div class="kpi" id="kpiCount">0</div></div>
+      <div class="card"><div class="label">Est. L1 Split Total</div><div class="kpi" id="kpiTotal">0.000</div></div>
+      <div class="card"><div class="label">Flagged Outliers (&gt;30%)</div><div class="kpi" id="kpiOutliers">0</div></div>
       <div class="card"><div class="label">Outreach Sender</div><div class="kpi">Priyansh</div></div>
     </div>
     <div class="panel">
-      <div class="label">Sample Bid Leveling Snapshot</div>
+      <div class="label">Interactive Bid Leveling Matrix</div>
+      <div class="actions">
+        <label class="upload">Upload Quotes CSV<input id="csvInput" type="file" accept=".csv" /></label>
+        <button onclick="exportCsv()">Export Leveling CSV</button>
+        <a class="btn secondary" href="https://share.streamlit.io" target="_blank" rel="noopener">Run Full v28 Engine</a>
+        <a class="btn secondary" href="https://github.com/prishhukeshari/boq-quote-comparator" target="_blank" rel="noopener">GitHub Repo</a>
+      </div>
+      <div class="note">CSV format: <span class="mono">item,bidder,rate,currency</span> (multiple rows per item automatically detect L1 &amp; &gt;30% outliers).</div>
       <table>
         <thead>
-          <tr><th>BOQ Item</th><th>L1 Bidder</th><th>L1 Rate</th><th>Flag</th></tr>
+          <tr><th>BOQ Item</th><th>L1 Bidder</th><th>L1 Rate</th><th>Highest / Avg Spread</th><th>Status</th></tr>
         </thead>
         <tbody id="rows"></tbody>
       </table>
-      <div class="actions">
-        <button onclick="exportCsv()">Export Leveling CSV</button>
-        <a class="btn secondary" href="https://share.streamlit.io" target="_blank" rel="noopener">Open Streamlit Cloud</a>
-        <a class="btn secondary" href="https://github.com/prishhukeshari/boq-quote-comparator" target="_blank" rel="noopener">GitHub Repo</a>
-      </div>
     </div>
   </main>
   <script>
-    const data = [
-      { item: "11kV XLPE Armoured Cable", bidder: "Gulf Cable", rate: "18.000 KWD", status: "L1 Award", cls: "l1" },
-      { item: "Switchgear LV Panel", bidder: "Al-Noor EPC", rate: "142.500 KWD", status: "IQR Outlier (>30%)", cls: "outlier" },
-      { item: "Fawtara PINT-OM Bridge", bidder: "Muscat Systems", rate: "24.200 OMR", status: "JSRS Verified", cls: "l1" }
+    let rows = [
+      { item: "11kV XLPE Armoured Cable", bidder: "Gulf Cable", rate: 18.0, currency: "KWD", high: 21.5 },
+      { item: "Switchgear LV Panel", bidder: "Al-Noor EPC", rate: 142.5, currency: "KWD", high: 198.0 },
+      { item: "Fawtara PINT-OM Bridge", bidder: "Muscat Systems", rate: 24.2, currency: "OMR", high: 27.0 }
     ];
-    document.getElementById("rows").innerHTML = data.map(r =>
-      `<tr><td>${r.item}</td><td>${r.bidder}</td><td class="mono">${r.rate}</td><td class="${r.cls}">${r.status}</td></tr>`
-    ).join("");
+    function render() {
+      let total = 0, outliers = 0;
+      document.getElementById("rows").innerHTML = rows.map(r => {
+        const spread = r.rate > 0 ? ((r.high - r.rate) / r.rate) * 100 : 0;
+        const isOut = spread > 30;
+        if (isOut) outliers++;
+        total += r.rate;
+        return `<tr>
+          <td>${r.item}</td>
+          <td>${r.bidder}</td>
+          <td class="mono">${r.rate.toFixed(3)} ${r.currency}</td>
+          <td class="mono">${spread.toFixed(1)}%</td>
+          <td class="${isOut ? "outlier" : "l1"}">${isOut ? "Outlier (>30%)" : "L1 Award"}</td>
+        </tr>`;
+      }).join("");
+      document.getElementById("kpiCount").textContent = rows.length;
+      document.getElementById("kpiTotal").textContent = total.toFixed(3);
+      document.getElementById("kpiOutliers").textContent = outliers;
+    }
+    document.getElementById("csvInput").addEventListener("change", e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const lines = ev.target.result.split(/\r?\n/).filter(l => l.trim());
+        const map = {};
+        lines.slice(1).forEach(line => {
+          const [item, bidder, rateStr, currency = "KWD"] = line.split(",").map(s => s.trim().replace(/^"|"$/g, ""));
+          const rate = parseFloat(rateStr);
+          if (!item || isNaN(rate)) return;
+          if (!map[item]) map[item] = [];
+          map[item].push({ bidder, rate, currency });
+        });
+        const parsed = Object.entries(map).map(([item, bids]) => {
+          bids.sort((a, b) => a.rate - b.rate);
+          return { item, bidder: bids[0].bidder, rate: bids[0].rate, currency: bids[0].currency, high: bids[bids.length - 1].rate };
+        });
+        if (parsed.length) { rows = parsed; render(); }
+      };
+      reader.readAsText(file);
+    });
     function exportCsv() {
-      const csv = ["item,bidder,rate,status", ...data.map(r => `"${r.item}","${r.bidder}","${r.rate}","${r.status}"`)].join("\n");
-      const blob = new Blob([csv], { type: "text/csv" });
+      const csv = ["item,l1_bidder,l1_rate,currency,high_rate", ...rows.map(r => `"${r.item}","${r.bidder}",${r.rate.toFixed(3)},${r.currency},${r.high.toFixed(3)}`)].join("\n");
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "boq_leveling_snapshot.csv";
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+      a.download = "boq_leveling_report.csv";
       a.click();
     }
+    render();
   </script>
 </body>
 </html>
