@@ -29,7 +29,7 @@ def main():
     test_phases_37_to_40()
     test_phases_45_to_54()
     test_phases_55_to_74()
-    test_phases_75_100()
+    test_phases_75_to_100()
     test_phases_126_to_165()
     test_phases_166_to_205()
     print("ALL TEST SUITES PASSED (Phases 1-255)!")
