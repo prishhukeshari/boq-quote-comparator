@@ -36,3 +36,5 @@ t1, t2, t3 = st.tabs(["Sensitivity", "Package Artifacts", "Outreach Funnel"])
 with t1: st.dataframe(out["sensitivity"], use_container_width=True)
 with t2: st.json(out["package"]["artifacts"])
 with t3: st.json(build_outreach_card())
+
+# Enterprise KPI strip helper ready via core.ui_theme.render_kpi_strip
