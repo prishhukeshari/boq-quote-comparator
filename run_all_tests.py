@@ -31,6 +31,7 @@ from tests.test_phases_1836_2185 import test_phases_1836_to_2185
 from tests.test_phases_2186_2585 import test_phases_2186_to_2585
 from tests.test_phases_2586_2985 import test_phases_2586_to_2985
 from tests.test_phases_2986_3385 import test_phases_2986_to_3385
+from tests.test_phases_3386_4185 import test_phases_3386_to_4185
 
 def main():
     test_pipeline_end_to_end()
@@ -55,6 +56,7 @@ def main():
         test_phases_2186_2585(p)
         test_phases_2586_2985(p)
         test_phases_2986_3385(p)
+        test_phases_3386_4185(p)
     test_phases_37_to_40()
     test_phases_45_to_54()
     test_phases_55_to_74()
@@ -66,7 +68,7 @@ def main():
     test_phases_416_to_475()
     test_phases_956_to_1105()
     test_phases_1106_to_1285()
-    print("ALL TEST SUITES PASSED (Phases 1-3385)!")
+    print("ALL TEST SUITES PASSED (Phases 1-4185)!")
 
 if __name__ == "__main__":
     main()
