@@ -17,6 +17,7 @@ from tests.test_phases_206_255 import test_phases_206_to_255
 from tests.test_phases_256_305 import test_phases_256_to_305
 from tests.test_phases_306_355 import test_phases_306_to_355
 from tests.test_phases_356_415 import test_phases_356_to_415
+from tests.test_phases_416_475 import test_phases_416_to_475
 
 def main():
     test_pipeline_end_to_end()
@@ -38,7 +39,8 @@ def main():
     test_phases_166_to_205()
     test_phases_256_to_305()
     test_phases_356_to_415()
-    print("ALL TEST SUITES PASSED (Phases 1-415)!")
+    test_phases_416_to_475()
+    print("ALL TEST SUITES PASSED (Phases 1-475)!")
 
 if __name__ == "__main__":
     main()
