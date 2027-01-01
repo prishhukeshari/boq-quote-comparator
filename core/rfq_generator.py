@@ -1,8 +1,7 @@
 def build_clarification_rfq(supplier: str, tender_id: str, flagged_items: list[dict], sender_name: str = "Priyansh") -> str:
-    lines = [f"- {it.get('item_id', 'ITEM')}: {it.get('flag', 'REVIEW')} (quoted {it.get('rate', 'N/A')})"] if flagged_items else []
     bullets = "\n".join(
         f"- {it.get('item_id', 'ITEM')}: {it.get('flag', 'REVIEW')} (quoted {it.get('rate', 'N/A')})"
-        for it in flagged_items
+        for it in (flagged_items or [])
     ) or "- Confirm unit rate breakdown, freight, validity, and spec compliance."
     return (
         f"Subject: Clarification & Commercial Review ? {tender_id} ({supplier})\n\n"
