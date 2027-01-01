@@ -30,7 +30,7 @@ def audit_boq_completeness(boq_df: pd.DataFrame, quotes_df: pd.DataFrame | None 
         summary["unquoted_items"] = unquoted
         summary["unquoted_count"] = len(unquoted)
         summary["coverage_pct"] = round((covered / len(boq_ids)) * 100.0, 2) if boq_ids else 0.0
-        summary["missing_count"] = len(unquoted) if field_missing == 0 else max(field_missing, len(unquoted))
+        summary["missing_count"] = len(unquoted)
     else:
         summary["unquoted_items"] = []
         summary["unquoted_count"] = 0
