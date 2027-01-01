@@ -19,7 +19,7 @@ def check_boq_completeness(boq_df: pd.DataFrame) -> dict:
 
 def audit_boq_completeness(boq_df: pd.DataFrame, quotes_df: pd.DataFrame | None = None) -> dict:
     summary = check_boq_completeness(boq_df)
-    summary["missing_count"] = summary["missing_qty"] + summary["missing_desc"]
+    field_missing = summary["missing_qty"] + summary["missing_desc"]
     if quotes_df is not None and not quotes_df.empty and boq_df is not None and not boq_df.empty:
         boq_col = "item_code" if "item_code" in boq_df.columns else boq_df.columns[0]
         q_col = "item_id" if "item_id" in quotes_df.columns else quotes_df.columns[0]
@@ -30,8 +30,10 @@ def audit_boq_completeness(boq_df: pd.DataFrame, quotes_df: pd.DataFrame | None 
         summary["unquoted_items"] = unquoted
         summary["unquoted_count"] = len(unquoted)
         summary["coverage_pct"] = round((covered / len(boq_ids)) * 100.0, 2) if boq_ids else 0.0
+        summary["missing_count"] = len(unquoted) if field_missing == 0 else max(field_missing, len(unquoted))
     else:
         summary["unquoted_items"] = []
         summary["unquoted_count"] = 0
         summary["coverage_pct"] = 0.0 if (boq_df is None or boq_df.empty) else 100.0
+        summary["missing_count"] = field_missing
     return summary
