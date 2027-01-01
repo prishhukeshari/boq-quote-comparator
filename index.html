@@ -4,122 +4,746 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>BOQ Quote Comparator — GCC EPC Intelligence</title>
+  <meta name="description" content="Enterprise BOQ Quote Comparator for GCC EPC procurement: L1 bid leveling, >30% rate outlier detection, FX collar guardrails, and ISO/JSRS compliance." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
-    :root { --navy:#071739; --slate:#4B6382; --steel:#A4B5C4; --mist:#CDD5DB; --bronze:#A68868; --gold:#E3C39D; --canvas:#F4F6F8; }
-    * { box-sizing:border-box; }
-    body { margin:0; background:var(--canvas); color:var(--navy); font-family:"Plus Jakarta Sans",sans-serif; }
-    header { background:var(--navy); color:var(--gold); padding:20px 32px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--bronze); flex-wrap:wrap; gap:12px; }
-    h1 { margin:0; font-family:"Playfair Display",serif; font-size:1.5rem; letter-spacing:0.02em; }
-    .tag { font-family:"JetBrains Mono",monospace; font-size:0.78rem; color:var(--mist); border:1px solid var(--slate); padding:6px 10px; border-radius:6px; }
-    main { max-width:1120px; margin:28px auto; padding:0 20px; }
-    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px; }
-    .card, .panel { background:#fff; border:1px solid var(--mist); border-radius:12px; padding:18px 20px; }
-    .panel { margin-top:20px; }
-    .kpi { font-family:"JetBrains Mono",monospace; font-size:1.45rem; color:var(--navy); margin-top:6px; }
-    .label { font-size:0.75rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--slate); }
-    table { width:100%; border-collapse:collapse; margin-top:14px; font-size:0.9rem; }
-    th, td { text-align:left; padding:11px 10px; border-bottom:1px solid var(--mist); }
-    th { color:var(--slate); font-size:0.75rem; text-transform:uppercase; }
-    .mono { font-family:"JetBrains Mono",monospace; }
-    .l1 { color:#0b5d3b; font-weight:600; }
-    .outlier { color:#8c2d19; font-weight:600; }
-    .actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; align-items:center; }
-    button, a.btn, label.upload { background:var(--navy); color:var(--gold); border:1px solid var(--bronze); padding:10px 16px; border-radius:8px; font-weight:600; font-size:0.86rem; text-decoration:none; cursor:pointer; display:inline-block; }
-    button.secondary, a.btn.secondary { background:#fff; color:var(--navy); border-color:var(--slate); }
-    input[type=file] { display:none; }
-    .note { font-size:0.8rem; color:var(--slate); margin-top:8px; }
+    :root {
+      --navy: #071739;
+      --slate: #4B6382;
+      --steel: #A4B5C4;
+      --mist: #CDD5DB;
+      --bronze: #A68868;
+      --gold: #E3C39D;
+      --canvas: #F4F6F8;
+      --surface: #FFFFFF;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--navy);
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top Header */
+    .topbar {
+      background: var(--navy);
+      color: var(--gold);
+      border-bottom: 1px solid var(--bronze);
+    }
+
+    .topbar-inner {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 22px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-family: "Playfair Display", Georgia, serif;
+      font-size: clamp(1.35rem, 2.4vw, 1.75rem);
+      font-weight: 700;
+      letter-spacing: 0.015em;
+      color: var(--gold);
+    }
+
+    .brand-sub {
+      margin-top: 4px;
+      font-size: 0.85rem;
+      color: var(--steel);
+      letter-spacing: 0.02em;
+    }
+
+    .version-badge {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.76rem;
+      font-weight: 500;
+      color: var(--gold);
+      background: rgba(166, 136, 104, 0.12);
+      border: 1px solid var(--bronze);
+      padding: 7px 12px;
+      border-radius: 999px;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+    }
+
+    /* Main Container */
+    main {
+      max-width: 1160px;
+      margin: 28px auto 40px;
+      padding: 0 24px;
+    }
+
+    /* Executive Hero Strip & CTAs */
+    .hero-bar {
+      background: var(--surface);
+      border: 1px solid var(--mist);
+      border-left: 3px solid var(--bronze);
+      border-radius: 12px;
+      padding: 20px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 18px;
+      margin-bottom: 22px;
+    }
+
+    .hero-copy h2 {
+      margin: 0 0 4px;
+      font-family: "Playfair Display", Georgia, serif;
+      font-size: 1.2rem;
+      font-weight: 600;
+      color: var(--navy);
+    }
+
+    .hero-copy p {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--slate);
+      max-width: 620px;
+    }
+
+    .cta-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    /* Buttons */
+    .btn,
+    button.btn,
+    label.btn {
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-size: 0.86rem;
+      font-weight: 600;
+      padding: 10px 18px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+      line-height: 1.2;
+    }
+
+    .btn:active,
+    button.btn:active,
+    label.btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background: var(--navy);
+      color: var(--gold);
+      border-color: var(--bronze);
+    }
+
+    .btn-primary:hover {
+      background: #0c224f;
+      border-color: var(--gold);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--navy);
+      border-color: var(--mist);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--slate);
+      background: var(--canvas);
+    }
+
+    .btn-bronze {
+      background: #FAF6F0;
+      color: var(--navy);
+      border-color: var(--bronze);
+    }
+
+    .btn-bronze:hover {
+      background: #F3EBDF;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--mist);
+      border-radius: 12px;
+      padding: 18px 20px;
+      position: relative;
+    }
+
+    .kpi-card::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 20px;
+      right: 20px;
+      height: 2px;
+      background: linear-gradient(90deg, var(--bronze), transparent);
+      opacity: 0.7;
+    }
+
+    .kpi-label {
+      font-size: 0.73rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--slate);
+    }
+
+    .kpi-value {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 1.5rem;
+      font-weight: 600;
+      color: var(--navy);
+      margin-top: 8px;
+      letter-spacing: -0.02em;
+    }
+
+    .kpi-sub {
+      margin-top: 4px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.75rem;
+      color: var(--slate);
+    }
+
+    /* Interactive Bid Leveling Panel */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--mist);
+      border-radius: 12px;
+      padding: 22px 24px;
+      margin-top: 22px;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 14px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--mist);
+    }
+
+    .panel-title {
+      margin: 0;
+      font-family: "Playfair Display", Georgia, serif;
+      font-size: 1.18rem;
+      font-weight: 600;
+      color: var(--navy);
+    }
+
+    .panel-desc {
+      margin: 4px 0 0;
+      font-size: 0.84rem;
+      color: var(--slate);
+    }
+
+    .mono {
+      font-family: "JetBrains Mono", monospace;
+    }
+
+    .matrix-status {
+      margin-top: 12px;
+      font-size: 0.8rem;
+      color: var(--slate);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      margin-top: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.89rem;
+      min-width: 680px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 12px 10px;
+      border-bottom: 1px solid var(--mist);
+      vertical-align: middle;
+    }
+
+    th {
+      color: var(--slate);
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      background: #F9FAFB;
+    }
+
+    tbody tr:hover {
+      background: #FAFBFC;
+    }
+
+    .num {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.86rem;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.74rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .badge-l1 {
+      background: #ECF6F1;
+      color: #0B5D3B;
+      border: 1px solid #BFE3D1;
+    }
+
+    .badge-outlier {
+      background: #FDF1EE;
+      color: #8C2D19;
+      border: 1px solid #F0C4BA;
+    }
+
+    /* Executive Summary Strip */
+    .summary-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 22px;
+    }
+
+    .cap-card {
+      background: var(--navy);
+      color: var(--mist);
+      border: 1px solid var(--slate);
+      border-top: 2px solid var(--bronze);
+      border-radius: 12px;
+      padding: 18px 20px;
+    }
+
+    .cap-tag {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--gold);
+    }
+
+    .cap-card h3 {
+      margin: 6px 0;
+      font-family: "Playfair Display", Georgia, serif;
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: #FFFFFF;
+    }
+
+    .cap-card p {
+      margin: 0;
+      font-size: 0.83rem;
+      color: var(--steel);
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--mist);
+      background: var(--surface);
+      padding: 20px 24px;
+      color: var(--slate);
+      font-size: 0.82rem;
+    }
+
+    .footer-inner {
+      max-width: 1160px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .footer-inner a {
+      color: var(--navy);
+      text-decoration: none;
+      font-weight: 600;
+      border-bottom: 1px solid var(--bronze);
+    }
+
+    .footer-inner a:hover {
+      color: var(--bronze);
+    }
+
+    @media (max-width: 920px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .summary-strip { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 560px) {
+      .kpi-grid { grid-template-columns: 1fr; }
+      .topbar-inner, main { padding-left: 16px; padding-right: 16px; }
+      .panel, .hero-bar { padding: 16px; }
+    }
   </style>
 </head>
 <body>
-  <header>
-    <div>
-      <h1>BOQ Quote Comparator</h1>
-      <div style="font-size:0.85rem;color:var(--steel);">GCC EPC Bid Leveling, FX Collar &amp; Compliance Suite</div>
-    </div>
-    <div class="tag">v28 · PHASES 1–6785</div>
-  </header>
-  <main>
-    <div class="grid">
-      <div class="card"><div class="label">Total BOQ Items</div><div class="kpi" id="kpiCount">0</div></div>
-      <div class="card"><div class="label">Est. L1 Split Total</div><div class="kpi" id="kpiTotal">0.000</div></div>
-      <div class="card"><div class="label">Flagged Outliers (&gt;30%)</div><div class="kpi" id="kpiOutliers">0</div></div>
-      <div class="card"><div class="label">Outreach Sender</div><div class="kpi">Priyansh</div></div>
-    </div>
-    <div class="panel">
-      <div class="label">Interactive Bid Leveling Matrix</div>
-      <div class="actions">
-        <label class="upload">Upload Quotes CSV<input id="csvInput" type="file" accept=".csv" /></label>
-        <button onclick="exportCsv()">Export Leveling CSV</button>
-        <a class="btn secondary" href="https://share.streamlit.io" target="_blank" rel="noopener">Run Full v28 Engine</a>
-        <a class="btn secondary" href="https://github.com/prishhukeshari/boq-quote-comparator" target="_blank" rel="noopener">GitHub Repo</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <h1>BOQ Quote Comparator — GCC EPC Intelligence</h1>
+        <div class="brand-sub">Executive Bid Leveling, FX Collar &amp; Tender Compliance Suite</div>
       </div>
-      <div class="note">CSV format: <span class="mono">item,bidder,rate,currency</span> (multiple rows per item automatically detect L1 &amp; &gt;30% outliers).</div>
-      <table>
-        <thead>
-          <tr><th>BOQ Item</th><th>L1 Bidder</th><th>L1 Rate</th><th>Highest / Avg Spread</th><th>Status</th></tr>
-        </thead>
-        <tbody id="rows"></tbody>
-      </table>
+      <div class="version-badge">v28 · PHASES 1–6785</div>
     </div>
+  </header>
+
+  <main>
+    <section class="hero-bar" aria-label="Primary engine actions">
+      <div class="hero-copy">
+        <h2>Client-Side Bid Leveling &amp; Full Python Tender Engine</h2>
+        <p>Inspect L1 split economics and &gt;30% rate outliers instantly below, or launch the full Python/v28 multi-sheet Excel &amp; PDF intake engine on Streamlit Cloud.</p>
+      </div>
+      <div class="cta-group">
+        <a class="btn btn-primary" href="https://share.streamlit.io" target="_blank" rel="noopener noreferrer">Launch v28 Engine (Streamlit Cloud)</a>
+        <a class="btn btn-secondary" href="https://github.com/prishhukeshari/boq-quote-comparator" target="_blank" rel="noopener noreferrer">GitHub Repository</a>
+      </div>
+    </section>
+
+    <section class="kpi-grid" aria-label="Key procurement metrics">
+      <div class="kpi-card">
+        <div class="kpi-label">Total BOQ Items</div>
+        <div class="kpi-value" id="kpiCount">0</div>
+        <div class="kpi-sub" id="kpiBidsSub">0 supplier quotes</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Est. L1 Split Total</div>
+        <div class="kpi-value" id="kpiTotal">0.000</div>
+        <div class="kpi-sub" id="kpiTotalSub">Unit-rate L1 sum</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Flagged Outliers (&gt;30%)</div>
+        <div class="kpi-value" id="kpiOutliers">0</div>
+        <div class="kpi-sub">High-to-L1 spread threshold</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Target Market</div>
+        <div class="kpi-value" id="kpiMarket">KWD / OMR</div>
+        <div class="kpi-sub">Kuwait &amp; Oman EPC</div>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="Interactive Bid Leveling Matrix">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Interactive Bid Leveling Matrix</h2>
+          <p class="panel-desc">Upload CSV (<span class="mono">item,bidder,rate,currency</span>) to group bids by BOQ line item, rank L1, compute spread %, and flag &gt;30% variance.</p>
+        </div>
+        <div class="cta-group">
+          <label class="btn btn-bronze" for="csvInput">Upload Quotes CSV</label>
+          <input id="csvInput" type="file" accept=".csv,text/csv" />
+          <button type="button" class="btn btn-primary" onclick="exportCsv()">Export Leveling CSV</button>
+          <button type="button" class="btn btn-secondary" onclick="resetSample()">Reset Sample</button>
+        </div>
+      </div>
+
+      <div class="matrix-status">
+        <span id="datasetLabel">Active Dataset: Sample GCC EPC Package (Kuwait KWD &amp; Oman OMR)</span>
+        <span class="mono" id="outlierRule">Guardrail: Spread &gt; 30.0% flagged</span>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>BOQ Item</th>
+              <th>Bids</th>
+              <th>L1 Bidder</th>
+              <th>L1 Rate</th>
+              <th>High Rate</th>
+              <th>Spread %</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="summary-strip" aria-label="Core platform capabilities">
+      <article class="cap-card">
+        <div class="cap-tag">Governance &amp; KYC</div>
+        <h3>Compliance / ISO / JSRS</h3>
+        <p>Vendor qualification readiness, ISO &amp; Oman JSRS compliance checks, and immutable audit trails across tender rounds.</p>
+      </article>
+      <article class="cap-card">
+        <div class="cap-tag">Treasury Controls</div>
+        <h3>FX Collar &amp; Hedging</h3>
+        <p>Multi-currency normalization across KWD, OMR, and USD with drift monitoring, hedge buffers, and peg-guard thresholds.</p>
+      </article>
+      <article class="cap-card">
+        <div class="cap-tag">Risk Mitigation</div>
+        <h3>Bid Bond Guardrails</h3>
+        <p>Automated tender bond ratio checks, validity tenor alerts, and &gt;30% abnormally low or over-budget spread detection.</p>
+      </article>
+    </section>
   </main>
+
+  <footer>
+    <div class="footer-inner">
+      <div><strong>BOQ Quote Comparator</strong> · GCC EPC Procurement Intelligence (<span class="mono">v28 · Phases 1–6785</span>)</div>
+      <div>
+        <a href="https://share.streamlit.io" target="_blank" rel="noopener noreferrer">Streamlit Cloud</a>
+        &nbsp;·&nbsp;
+        <a href="https://github.com/prishhukeshari/boq-quote-comparator" target="_blank" rel="noopener noreferrer">GitHub Source</a>
+      </div>
+    </div>
+  </footer>
+
   <script>
-    let rows = [
-      { item: "11kV XLPE Armoured Cable", bidder: "Gulf Cable", rate: 18.0, currency: "KWD", high: 21.5 },
-      { item: "Switchgear LV Panel", bidder: "Al-Noor EPC", rate: 142.5, currency: "KWD", high: 198.0 },
-      { item: "Fawtara PINT-OM Bridge", bidder: "Muscat Systems", rate: 24.2, currency: "OMR", high: 27.0 }
+    const SAMPLE_QUOTES = [
+      { item: "11kV XLPE Armoured Cable (4C x 185mm²)", bidder: "Gulf Cable & Electrical", rate: 18.450, currency: "KWD" },
+      { item: "11kV XLPE Armoured Cable (4C x 185mm²)", bidder: "Al-Babtain Power", rate: 20.100, currency: "KWD" },
+      { item: "11kV XLPE Armoured Cable (4C x 185mm²)", bidder: "Shuwaikh Industrial Supply", rate: 21.900, currency: "KWD" },
+
+      { item: "LV Main Switchgear Panel 1600A IP65", bidder: "Al-Noor EPC Kuwait", rate: 142.500, currency: "KWD" },
+      { item: "LV Main Switchgear Panel 1600A IP65", bidder: "Kazema Electromechanical", rate: 168.000, currency: "KWD" },
+      { item: "LV Main Switchgear Panel 1600A IP65", bidder: "Kuwait Controls Co.", rate: 198.000, currency: "KWD" },
+
+      { item: "Seamless Carbon Steel Pipe Sch40 (6 inch)", bidder: "Oman Tubular Supply", rate: 24.200, currency: "OMR" },
+      { item: "Seamless Carbon Steel Pipe Sch40 (6 inch)", bidder: "Sohar Metal Trading", rate: 26.150, currency: "OMR" },
+      { item: "Seamless Carbon Steel Pipe Sch40 (6 inch)", bidder: "Muscat Energy Pipes", rate: 27.800, currency: "OMR" },
+
+      { item: "Explosion-Proof LED Highbay 200W ATEX", bidder: "Muscat Industrial MEP", rate: 46.000, currency: "OMR" },
+      { item: "Explosion-Proof LED Highbay 200W ATEX", bidder: "Galfar Supply Division", rate: 55.400, currency: "OMR" },
+      { item: "Explosion-Proof LED Highbay 200W ATEX", bidder: "Al-Dhow Technical", rate: 64.500, currency: "OMR" },
+
+      { item: "Galvanized Cable Tray 300x50mm Heavy Duty", bidder: "Kuwait Prime Steel", rate: 4.150, currency: "KWD" },
+      { item: "Galvanized Cable Tray 300x50mm Heavy Duty", bidder: "Ahmadi Fabrication LLC", rate: 4.500, currency: "KWD" },
+      { item: "Galvanized Cable Tray 300x50mm Heavy Duty", bidder: "Fahaheel Hardware Co.", rate: 4.850, currency: "KWD" }
     ];
+
+    let leveledRows = [];
+    let activeLabel = "Sample GCC EPC Package (Kuwait KWD & Oman OMR)";
+
+    function escapeHtml(text) {
+      return String(text)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function parseCsvLine(line) {
+      const fields = [];
+      let current = "";
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            current += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === "," && !inQuotes) {
+          fields.push(current.trim());
+          current = "";
+        } else {
+          current += ch;
+        }
+      }
+      fields.push(current.trim());
+      return fields;
+    }
+
+    function levelQuotes(rawQuotes) {
+      const grouped = new Map();
+      for (const q of rawQuotes) {
+        const item = (q.item || "").trim();
+        const bidder = (q.bidder || "Unnamed Bidder").trim();
+        const rate = Number(q.rate);
+        const currency = ((q.currency || "KWD").trim() || "KWD").toUpperCase();
+        if (!item || !Number.isFinite(rate) || rate < 0) continue;
+        if (!grouped.has(item)) grouped.set(item, []);
+        grouped.get(item).push({ bidder, rate, currency });
+      }
+
+      const result = [];
+      for (const [item, bids] of grouped.entries()) {
+        bids.sort((a, b) => a.rate - b.rate);
+        const l1 = bids[0];
+        const high = bids[bids.length - 1];
+        const spread = l1.rate > 0 ? ((high.rate - l1.rate) / l1.rate) * 100 : 0;
+        result.push({
+          item,
+          bidCount: bids.length,
+          bidder: l1.bidder,
+          rate: l1.rate,
+          high: high.rate,
+          currency: l1.currency,
+          spread,
+          isOutlier: spread > 30
+        });
+      }
+      return result;
+    }
+
     function render() {
-      let total = 0, outliers = 0;
-      document.getElementById("rows").innerHTML = rows.map(r => {
-        const spread = r.rate > 0 ? ((r.high - r.rate) / r.rate) * 100 : 0;
-        const isOut = spread > 30;
-        if (isOut) outliers++;
+      let total = 0;
+      let totalBids = 0;
+      let outliers = 0;
+      const byCurrency = new Map();
+
+      const tbody = document.getElementById("rows");
+      tbody.innerHTML = leveledRows.map(r => {
         total += r.rate;
+        totalBids += r.bidCount;
+        if (r.isOutlier) outliers++;
+        byCurrency.set(r.currency, (byCurrency.get(r.currency) || 0) + r.rate);
+
+        const statusClass = r.isOutlier ? "badge-outlier" : "badge-l1";
+        const statusText = r.isOutlier ? "Outlier (>30%)" : "L1 Award";
+
         return `<tr>
-          <td>${r.item}</td>
-          <td>${r.bidder}</td>
-          <td class="mono">${r.rate.toFixed(3)} ${r.currency}</td>
-          <td class="mono">${spread.toFixed(1)}%</td>
-          <td class="${isOut ? "outlier" : "l1"}">${isOut ? "Outlier (>30%)" : "L1 Award"}</td>
+          <td>${escapeHtml(r.item)}</td>
+          <td class="num">${r.bidCount}</td>
+          <td>${escapeHtml(r.bidder)}</td>
+          <td class="num">${r.rate.toFixed(3)} ${escapeHtml(r.currency)}</td>
+          <td class="num">${r.high.toFixed(3)} ${escapeHtml(r.currency)}</td>
+          <td class="num">${r.spread.toFixed(1)}%</td>
+          <td><span class="badge ${statusClass}">${statusText}</span></td>
         </tr>`;
       }).join("");
-      document.getElementById("kpiCount").textContent = rows.length;
-      document.getElementById("kpiTotal").textContent = total.toFixed(3);
+
+      document.getElementById("kpiCount").textContent = leveledRows.length;
+      document.getElementById("kpiBidsSub").textContent = `${totalBids} supplier quotes`;
+
+      const currencies = Array.from(byCurrency.keys());
+      if (currencies.length === 1) {
+        document.getElementById("kpiTotal").textContent = `${total.toFixed(3)} ${currencies[0]}`;
+        document.getElementById("kpiTotalSub").textContent = `Single currency (${currencies[0]})`;
+      } else if (currencies.length > 1) {
+        document.getElementById("kpiTotal").textContent = total.toFixed(3);
+        document.getElementById("kpiTotalSub").textContent = currencies.map(c => `${byCurrency.get(c).toFixed(3)} ${c}`).join(" · ");
+      } else {
+        document.getElementById("kpiTotal").textContent = "0.000";
+        document.getElementById("kpiTotalSub").textContent = "Unit-rate L1 sum";
+      }
+
       document.getElementById("kpiOutliers").textContent = outliers;
+      document.getElementById("datasetLabel").textContent = `Active Dataset: ${activeLabel}`;
     }
+
     document.getElementById("csvInput").addEventListener("change", e => {
       const file = e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = ev => {
-        const lines = ev.target.result.split(/\r?\n/).filter(l => l.trim());
-        const map = {};
-        lines.slice(1).forEach(line => {
-          const [item, bidder, rateStr, currency = "KWD"] = line.split(",").map(s => s.trim().replace(/^"|"$/g, ""));
-          const rate = parseFloat(rateStr);
-          if (!item || isNaN(rate)) return;
-          if (!map[item]) map[item] = [];
-          map[item].push({ bidder, rate, currency });
+        const lines = String(ev.target.result || "").split(/\r?\n/).filter(l => l.trim());
+        if (!lines.length) return;
+
+        const firstCols = parseCsvLine(lines[0]).map(c => c.toLowerCase());
+        const hasHeader = firstCols.includes("item") || firstCols.includes("rate") || isNaN(parseFloat(firstCols[2]));
+        const idxItem = hasHeader && firstCols.indexOf("item") !== -1 ? firstCols.indexOf("item") : 0;
+        const idxBidder = hasHeader && firstCols.indexOf("bidder") !== -1 ? firstCols.indexOf("bidder") : 1;
+        const idxRate = hasHeader && firstCols.indexOf("rate") !== -1 ? firstCols.indexOf("rate") : 2;
+        const idxCurrency = hasHeader && firstCols.indexOf("currency") !== -1 ? firstCols.indexOf("currency") : 3;
+
+        const dataLines = hasHeader ? lines.slice(1) : lines;
+        const quotes = dataLines.map(line => {
+          const cols = parseCsvLine(line);
+          return {
+            item: cols[idxItem] || "",
+            bidder: cols[idxBidder] || "Unnamed Bidder",
+            rate: parseFloat(cols[idxRate]),
+            currency: cols[idxCurrency] || "KWD"
+          };
         });
-        const parsed = Object.entries(map).map(([item, bids]) => {
-          bids.sort((a, b) => a.rate - b.rate);
-          return { item, bidder: bids[0].bidder, rate: bids[0].rate, currency: bids[0].currency, high: bids[bids.length - 1].rate };
-        });
-        if (parsed.length) { rows = parsed; render(); }
+
+        const parsed = levelQuotes(quotes);
+        if (parsed.length) {
+          leveledRows = parsed;
+          activeLabel = `${file.name} (${parsed.length} BOQ items)`;
+          render();
+        } else {
+          alert("No valid rows found. Expected CSV columns: item,bidder,rate,currency");
+        }
       };
       reader.readAsText(file);
+      e.target.value = "";
     });
-    function exportCsv() {
-      const csv = ["item,l1_bidder,l1_rate,currency,high_rate", ...rows.map(r => `"${r.item}","${r.bidder}",${r.rate.toFixed(3)},${r.currency},${r.high.toFixed(3)}`)].join("\n");
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-      a.download = "boq_leveling_report.csv";
-      a.click();
+
+    function csvCell(val) {
+      return `"${String(val).replace(/"/g, '""')}"`;
     }
-    render();
+
+    function exportCsv() {
+      const header = "item,bid_count,l1_bidder,l1_rate,high_rate,currency,spread_pct,status";
+      const body = leveledRows.map(r => [
+        csvCell(r.item),
+        r.bidCount,
+        csvCell(r.bidder),
+        r.rate.toFixed(3),
+        r.high.toFixed(3),
+        csvCell(r.currency),
+        r.spread.toFixed(1),
+        csvCell(r.isOutlier ? "Outlier (>30%)" : "L1 Award")
+      ].join(","));
+      const blob = new Blob([[header, ...body].join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "boq_leveling_report.csv";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function resetSample() {
+      leveledRows = levelQuotes(SAMPLE_QUOTES);
+      activeLabel = "Sample GCC EPC Package (Kuwait KWD & Oman OMR)";
+      render();
+    }
+
+    resetSample();
   </script>
 </body>
 </html>

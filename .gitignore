@@ -1,4 +1,25 @@
+# Python & environments
 __pycache__/
+*.py[cod]
 *.pyc
-Comparative_Statement_*.xlsx
+.venv/
+.pytest_cache/
+
+# Secrets & credentials
 .env
+.env.*
+*.pem
+*.key
+*credentials*
+*secret*
+
+# Private lead lists & CSV outputs (keep only explicit sample_*.csv)
+kuwait_buyers.csv
+data/*.csv
+exports/*.csv
+!sample_*.csv
+!data/sample_*.csv
+!exports/sample_*.csv
+
+# Generated Excel comparative outputs
+Comparative_Statement_*.xlsx
