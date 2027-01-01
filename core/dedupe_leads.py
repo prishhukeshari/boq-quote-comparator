@@ -1,3 +1,4 @@
+from pathlib import Path
 import pandas as pd
 
 def merge_and_dedupe_leads(paths: list[str], output_path: str = "master_leads.csv") -> pd.DataFrame:
@@ -15,6 +16,9 @@ def merge_and_dedupe_leads(paths: list[str], output_path: str = "master_leads.cs
     merged[email_col] = merged[email_col].astype(str).str.strip().str.lower()
     merged = merged[merged[email_col].str.contains("@", na=False)]
     merged = merged.drop_duplicates(subset=[email_col], keep="first").reset_index(drop=True)
-    Path(output_path).write_text("", encoding="utf-8")
-    merged.to_csv(output_path, index=False)
+    dest = Path(output_path)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(dest.suffix + ".tmp")
+    merged.to_csv(tmp, index=False)
+    tmp.replace(dest)
     return merged
