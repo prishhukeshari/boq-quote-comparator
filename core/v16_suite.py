@@ -1,8 +1,8 @@
 import pandas as pd
 from core.bond_escalation import flag_bond_escalation
 from core.boq_completeness import check_boq_completeness
-from core.delivery_sla = __import__("core.lead_time_sla", fromlist=["evaluate_delivery_sla"]).evaluate_delivery_sla
 from core.invoice_aging import bucket_invoice_aging
+from core.lead_time_sla import evaluate_delivery_sla
 from core.outlier_digest import summarize_outliers
 from core.outreach_cap_guard import enforce_daily_cap
 from core.reply_sentiment import score_reply_intent
