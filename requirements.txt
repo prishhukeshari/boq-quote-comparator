@@ -1,5 +1,8 @@
-streamlit
+﻿streamlit
 pandas
 openpyxl
-xlsxwriter
 pdfplumber
+rapidfuzz
+plotly
+sqlalchemy
+python-dotenv
