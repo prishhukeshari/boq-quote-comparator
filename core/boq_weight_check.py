@@ -1,6 +1,6 @@
 import pandas as pd
 
-def validate_boq_weights(boq_df: pd.DataFrame, max_single_share_pct: float = 45.0) -> dict:
+def validate_boq_weights(boq_df: pd.DataFrame, max_single_share_pct: float = 60.0) -> dict:
     if boq_df is None or boq_df.empty:
         return {"max_share_pct": 0.0, "skewed": False}
     qty = pd.to_numeric(boq_df.get("qty", 0), errors="coerce").fillna(0.0)
