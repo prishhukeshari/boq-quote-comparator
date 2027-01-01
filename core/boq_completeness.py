@@ -8,3 +8,8 @@ def check_boq_completeness(boq_df: pd.DataFrame) -> dict:
     m_qty = int((qty.isna() | (qty <= 0)).sum())
     m_desc = int((desc == "").sum())
     return {"rows": int(len(boq_df)), "missing_qty": m_qty, "missing_desc": m_desc, "complete": (m_qty == 0 and m_desc == 0)}
+
+def audit_boq_completeness(boq_df: pd.DataFrame) -> dict:
+    summary = check_boq_completeness(boq_df)
+    summary["missing_count"] = summary["missing_qty"] + summary["missing_desc"]
+    return summary
