@@ -1,7 +1,7 @@
 {
   "max_phase": 165,
-  "core_module_count": 116,
-  "test_file_count": 15,
+  "core_module_count": 122,
+  "test_file_count": 16,
   "core_modules": [
     "__init__.py",
     "anomaly_detector.py",
@@ -11,6 +11,7 @@
     "bid_leveling.py",
     "boq_completeness.py",
     "boq_matcher.py",
+    "boq_reconciler.py",
     "bounce_handler.py",
     "budget_variance.py",
     "bundle_packager.py",
@@ -104,6 +105,7 @@
     "supplier_diversity.py",
     "supplier_scorecard.py",
     "supplier_sla_tier.py",
+    "suppression_sync.py",
     "tender_bid_spread.py",
     "tender_comparator.py",
     "tender_digest.py",
@@ -116,9 +118,13 @@
     "v6_readiness.py",
     "v7_suite.py",
     "v8_suite.py",
+    "v9_suite.py",
+    "validity_guard.py",
+    "variation_order.py",
     "vat_tax_splitter.py",
     "warranty_scorer.py",
-    "webhook_notifier.py"
+    "webhook_notifier.py",
+    "zip_packager.py"
   ],
   "tests": [
     "test_intelligence_pipeline.py",
@@ -130,6 +136,7 @@
     "test_phases_256_305.py",
     "test_phases_25_28.py",
     "test_phases_29_32.py",
+    "test_phases_306_355.py",
     "test_phases_33_36.py",
     "test_phases_37_40.py",
     "test_phases_41_44.py",
