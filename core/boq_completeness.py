@@ -23,12 +23,15 @@ def audit_boq_completeness(boq_df: pd.DataFrame, quotes_df: pd.DataFrame | None 
     if quotes_df is not None and not quotes_df.empty and boq_df is not None and not boq_df.empty:
         boq_col = "item_code" if "item_code" in boq_df.columns else boq_df.columns[0]
         q_col = "item_id" if "item_id" in quotes_df.columns else quotes_df.columns[0]
-        boq_ids = set(boq_df[boq_col].astype(str).str.strip())
-        q_ids = set(quotes_df[q_col].astype(str).str.strip())
-        unquoted = sorted(x for x in (boq_ids - q_ids) if x)
+        boq_ids = {str(x).strip() for x in boq_df[boq_col] if str(x).strip()}
+        q_ids = {str(x).strip() for x in quotes_df[q_col] if str(x).strip()}
+        unquoted = sorted(boq_ids - q_ids)
+        covered = len(boq_ids & q_ids)
         summary["unquoted_items"] = unquoted
         summary["unquoted_count"] = len(unquoted)
+        summary["coverage_pct"] = round((covered / len(boq_ids)) * 100.0, 2) if boq_ids else 0.0
     else:
         summary["unquoted_items"] = []
         summary["unquoted_count"] = 0
+        summary["coverage_pct"] = 0.0 if (boq_df is None or boq_df.empty) else 100.0
     return summary
