@@ -1,0 +1,28 @@
+import tempfile
+from pathlib import Path
+from tests.test_intelligence_pipeline import test_pipeline_end_to_end
+from tests.test_phases_17_23 import test_phases_17_to_23
+from tests.test_phases_25_28 import test_phases_25_to_28
+from tests.test_phases_29_32 import test_phases_29_to_32
+from tests.test_phases_33_36 import test_phases_33_to_36
+from tests.test_phases_37_40 import test_phases_37_to_40
+from tests.test_phases_41_44 import test_phases_41_to_44
+from tests.test_phases_45_54 import test_phases_45_to_54
+from tests.test_phases_55_74 import test_phases_55_to_74
+
+def main():
+    test_pipeline_end_to_end()
+    test_phases_17_to_23()
+    test_phases_25_to_28()
+    with tempfile.TemporaryDirectory() as td:
+        p = Path(td)
+        test_phases_29_to_32(p)
+        test_phases_33_to_36(p)
+        test_phases_41_to_44(p)
+    test_phases_37_to_40()
+    test_phases_45_to_54()
+    test_phases_55_to_74()
+    print("ALL TEST SUITES PASSED (Phases 1-74)!")
+
+if __name__ == "__main__":
+    main()
