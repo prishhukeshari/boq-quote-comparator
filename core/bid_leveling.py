@@ -1,11 +1,12 @@
 import pandas as pd
 
-def normalize_bid_totals(quotes_df: pd.DataFrame) -> pd.DataFrame:
+def build_leveling_table(quotes_df: pd.DataFrame) -> pd.DataFrame:
     if quotes_df is None or quotes_df.empty:
-        return pd.DataFrame(columns=["item_id", "supplier", "qty", "rate", "line_total"])
+        return pd.DataFrame(columns=["item_id", "supplier", "leveled_rate", "rank"])
+    rate_col = "unit_rate" if "unit_rate" in quotes_df.columns else "rate"
     df = quotes_df.copy()
-    rate_col = "unit_rate" if "unit_rate" in df.columns else "rate"
-    df["qty"] = pd.to_numeric(df.get("qty", 1), errors="coerce").fillna(1.0)
-    df["rate"] = pd.to_numeric(df.get(rate_col, 0), errors="coerce").fillna(0.0)
-    df["line_total"] = (df["qty"] * df["rate"]).round(3)
-    return df[["item_id", "supplier", "qty", "rate", "line_total"]]
+    df["leveled_rate"] = pd.to_numeric(df[rate_col], errors="coerce").fillna(0.0)
+    adj = pd.to_numeric(df.get("adjustment", 0.0), errors="coerce").fillna(0.0)
+    df["leveled_rate"] = (df["leveled_rate"] + adj).round(3)
+    df["rank"] = df.groupby("item_id")["leveled_rate"].rank(method="min").astype(int)
+    return df[["item_id", "supplier", "leveled_rate", "rank"]].sort_values(["item_id", "rank"]).reset_index(drop=True)
